@@ -21,6 +21,7 @@ public class OsmMapUrlTile extends OsmMapFeature {
   private String urlTemplate;
   private float maximumZ = 100.f;
   private float minimumZ = 0;
+  private MapView attachedMap;
 
   public class OsmMapTileSource extends OnlineTileSourceBase {
 
@@ -61,14 +62,46 @@ public class OsmMapUrlTile extends OsmMapFeature {
 
   public void setUrlTemplate(String urlTemplate) {
     this.urlTemplate = urlTemplate;
+    // Props may be applied after the view is attached to the native map.
+    // If that happens we must update the tile source, otherwise tiles may stay blank.
+    if (attachedMap != null) {
+      attachedMap.setTileSource(buildTileSource());
+      attachedMap.setTilesScaledToDpi(true);
+      attachedMap.invalidate();
+    }
   }
 
   public void setMaximumZ(float maximumZ) {
     this.maximumZ = maximumZ;
+    if (attachedMap != null) {
+      attachedMap.setTileSource(buildTileSource());
+      attachedMap.setTilesScaledToDpi(true);
+      attachedMap.invalidate();
+    }
   }
 
   public void setMinimumZ(float minimumZ) {
     this.minimumZ = minimumZ;
+    if (attachedMap != null) {
+      attachedMap.setTileSource(buildTileSource());
+      attachedMap.setTilesScaledToDpi(true);
+      attachedMap.invalidate();
+    }
+  }
+
+  private ITileSource buildTileSource() {
+    if (urlTemplate == null) {
+      return TileSourceFactory.DEFAULT_TILE_SOURCE;
+    }
+
+    this.tileSource =
+        new OsmMapTileSource(
+            "OsmMapTileSource",
+            (int) minimumZ,
+            (int) maximumZ,
+            256,
+            urlTemplate);
+    return this.tileSource;
   }
 
   @Override
@@ -78,13 +111,14 @@ public class OsmMapUrlTile extends OsmMapFeature {
 
   @Override
   public void addToMap(MapView map) {
-    final ITileSource tileSource = new OsmMapTileSource( "OsmMapTileSource", (int)minimumZ, (int)maximumZ, 256, urlTemplate);
-    map.setTileSource(tileSource);
+    attachedMap = map;
+    map.setTileSource(buildTileSource());
     map.setTilesScaledToDpi(true);
   }
 
   @Override
   public void removeFromMap(MapView map) {
+    attachedMap = null;
     map.setTileSource(TileSourceFactory.DEFAULT_TILE_SOURCE);
     map.setTilesScaledToDpi(true);
   }
